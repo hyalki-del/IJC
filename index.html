@@ -216,7 +216,6 @@
       color: var(--ink-muted);
     }
 
-    /* Lightbox Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -425,7 +424,7 @@
       }).join("");
     }
 
-    function baseChartOptions(isDashedSecond = false) {
+    function baseChartOptions() {
       return {
         responsive: true,
         maintainAspectRatio: false,
@@ -491,35 +490,42 @@
         return;
       }
       const idx = macro.labels.length - 1;
+      const hasDef = Array.isArray(macro.defense_norm) && macro.defense_norm.length === macro.labels.length;
+      const defText = hasDef
+        ? `$${macro.defense_raw_bil[idx]}B (${macro.defense_norm[idx]})`
+        : "N/A";
+
       readouts.textContent =
-        `BRENT: $${macro.oil_raw[idx]} (${macro.oil_norm[idx]}) | DOD: $${macro.defense_raw_bil[idx]}B (${macro.defense_norm[idx]})`;
+        `BRENT: $${macro.oil_raw[idx]} (${macro.oil_norm[idx]}) | DOD: ${defText}`;
+
+      const datasets = [
+        {
+          label: "Brent Crude Oil (Base=100)",
+          data: macro.oil_norm,
+          borderColor: PALETTE.oil,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.15,
+        },
+      ];
+
+      if (hasDef) {
+        datasets.push({
+          label: "U.S. DoD Monthly Outlays (Base=100)",
+          data: macro.defense_norm,
+          borderColor: PALETTE.defense,
+          borderWidth: 1.8,
+          borderDash: [4, 3],
+          pointRadius: 2,
+          tension: 0.15,
+        });
+      }
 
       const ctx = document.getElementById("macroChart").getContext("2d");
       new Chart(ctx, {
         type: "line",
-        data: {
-          labels: macro.labels,
-          datasets: [
-            {
-              label: "Brent Crude Oil (Base=100)",
-              data: macro.oil_norm,
-              borderColor: PALETTE.oil,
-              borderWidth: 2,
-              pointRadius: 2,
-              tension: 0.15,
-            },
-            {
-              label: "U.S. DoD Monthly Outlays (Base=100)",
-              data: macro.defense_norm,
-              borderColor: PALETTE.defense,
-              borderWidth: 1.8,
-              borderDash: [4, 3],
-              pointRadius: 2,
-              tension: 0.15,
-            },
-          ],
-        },
-        options: baseChartOptions(true),
+        data: { labels: macro.labels, datasets },
+        options: baseChartOptions(),
       });
     }
 
@@ -555,16 +561,24 @@
       } else if (key === "macro") {
         titleEl.textContent = "GLOBAL OIL (BRENT) VS. U.S. DOD MONTHLY SPENDING (BASE = 100)";
         const mc = dashboardData.macro_oil_defense || {};
+        const hasDef = Array.isArray(mc.defense_norm) && mc.defense_norm.length === (mc.labels || []).length;
+        const datasets = [
+          { label: "Brent Crude Oil (Base=100)", data: mc.oil_norm || [], borderColor: PALETTE.oil, borderWidth: 2.2, pointRadius: 2.5 },
+        ];
+        if (hasDef) {
+          datasets.push({
+            label: "U.S. DoD Monthly Outlays (Base=100)",
+            data: mc.defense_norm || [],
+            borderColor: PALETTE.defense,
+            borderWidth: 2,
+            borderDash: [4, 3],
+            pointRadius: 2.5,
+          });
+        }
         chartConfig = {
           type: "line",
-          data: {
-            labels: mc.labels || [],
-            datasets: [
-              { label: "Brent Crude Oil (Base=100)", data: mc.oil_norm || [], borderColor: PALETTE.oil, borderWidth: 2.2, pointRadius: 2.5 },
-              { label: "U.S. DoD Monthly Outlays (Base=100)", data: mc.defense_norm || [], borderColor: PALETTE.defense, borderWidth: 2, borderDash: [4, 3], pointRadius: 2.5 },
-            ],
-          },
-          options: baseChartOptions(true),
+          data: { labels: mc.labels || [], datasets },
+          options: baseChartOptions(),
         };
       } else if (dashboardData.assets?.[key]) {
         const a = dashboardData.assets[key];
