@@ -1,0 +1,4 @@
+yfinance
+tefas-crawler
+pandas
+requests
