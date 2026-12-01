@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
@@ -69,7 +70,13 @@ def fetch_yf_close(tickers, start_str: str, end_str: str) -> pd.Series:
                 close = df["Close"][t] if t in df["Close"].columns else df["Close"].iloc[:, 0]
             else:
                 close = df["Close"]
-            s = pd.to_numeric(close.squeeze(), errors="coerce").dropna()
+            squeezed = close.squeeze()
+            if np.isscalar(squeezed):
+                last_idx = pd.to_datetime(df.index[-1]).tz_localize(None)
+                s = pd.Series([float(squeezed)], index=[last_idx])
+            else:
+                s = pd.Series(squeezed, index=df.index)
+            s = pd.to_numeric(s, errors="coerce").dropna()
             s.index = pd.to_datetime(s.index).tz_localize(None)
             s = s.sort_index()
             if not s.empty:
@@ -179,7 +186,11 @@ def fetch_macro_oil_defense(months: int = 24) -> dict:
         for r in records:
             desc = (r.get("classification_desc") or "").lower()
             if "defense" in desc and ("military" in desc or "dod" in desc):
-                for field in ("current_month_net_outly_amt", "current_month_gross_outly_amt", "current_fytd_net_outly_amt"):
+                for field in (
+                    "current_month_net_outly_amt",
+                    "current_month_gross_outly_amt",
+                    "current_fytd_net_outly_amt",
+                ):
                     raw_val = r.get(field)
                     if raw_val not in (None, "", "null"):
                         try:
