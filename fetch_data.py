@@ -80,7 +80,6 @@ def fetch_yf_close(tickers, start_str: str, end_str: str) -> pd.Series:
 
 
 def fetch_bist_tech_series(start_str: str, end_str: str) -> pd.Series:
-    # Once XUTEK.IS dener; veri gelmezse BIST teknoloji hisse sepeti ortalamasina gecer
     direct = fetch_yf_close(["XUTEK.IS"], start_str, end_str)
     if not direct.empty and len(direct) >= 20:
         return direct
@@ -171,54 +170,55 @@ def fetch_macro_oil_defense(months: int = 24) -> dict:
         "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
         f"v1/accounting/mts/mts_table_5?filter=record_date:gte:{start_date}&page[size]=1000"
     )
+    def_series = pd.Series(dtype=float)
     try:
         resp = requests.get(mts_url, timeout=25)
         resp.raise_for_status()
         records = resp.json().get("data", [])
+        rows = []
+        for r in records:
+            desc = (r.get("classification_desc") or "").lower()
+            if "defense" in desc and ("military" in desc or "dod" in desc):
+                for field in ("current_month_net_outly_amt", "current_month_gross_outly_amt", "current_fytd_net_outly_amt"):
+                    raw_val = r.get(field)
+                    if raw_val not in (None, "", "null"):
+                        try:
+                            rows.append({"ym": str(r["record_date"])[:7], "val_mil": float(raw_val)})
+                            break
+                        except ValueError:
+                            continue
+        if rows:
+            def_df = pd.DataFrame(rows).drop_duplicates(subset=["ym"], keep="last").sort_values("ym")
+            def_series = def_df.set_index("ym")["val_mil"]
     except Exception as exc:
         print(f"[WARN] Treasury MTS fetch failed: {exc}")
-        return {"labels": [], "oil_norm": [], "defense_norm": [], "oil_raw": [], "defense_raw_bil": []}
 
-    rows = []
-    for r in records:
-        desc = (r.get("classification_desc") or "").lower()
-        if "department of defense" in desc and "military" in desc:
-            raw_val = r.get("current_month_net_outly_amt")
-            if raw_val in (None, "", "null"):
-                raw_val = r.get("current_month_gross_outly_amt")
-            if raw_val not in (None, "", "null"):
-                try:
-                    rows.append({
-                        "ym": str(r["record_date"])[:7],
-                        "val_mil": float(raw_val),
-                    })
-                except ValueError:
-                    continue
+    labels = sorted(oil_monthly.index)
+    oil_vals = [float(oil_monthly[m]) for m in labels]
+    oil_base = oil_vals[0] if oil_vals and oil_vals[0] != 0 else 1.0
+    oil_norm = [round((v / oil_base) * 100.0, 2) for v in oil_vals]
 
-    if not rows:
-        return {"labels": [], "oil_norm": [], "defense_norm": [], "oil_raw": [], "defense_raw_bil": []}
-
-    def_df = pd.DataFrame(rows).drop_duplicates(subset=["ym"], keep="last").sort_values("ym")
-    def_series = def_df.set_index("ym")["val_mil"]
-
-    common_months = sorted(set(oil_monthly.index).intersection(set(def_series.index)))
-    if not common_months:
-        return {"labels": [], "oil_norm": [], "defense_norm": [], "oil_raw": [], "defense_raw_bil": []}
-
-    oil_vals = [float(oil_monthly[m]) for m in common_months]
-    def_vals = [float(def_series[m]) for m in common_months]
-
-    oil_base = oil_vals[0]
-    def_base = def_vals[0]
-    if oil_base == 0 or def_base == 0:
-        return {"labels": [], "oil_norm": [], "defense_norm": [], "oil_raw": [], "defense_raw_bil": []}
+    if not def_series.empty:
+        common = [m for m in labels if m in def_series.index]
+        if common:
+            o_sub = [float(oil_monthly[m]) for m in common]
+            d_sub = [float(def_series[m]) for m in common]
+            o_b = o_sub[0] if o_sub[0] != 0 else 1.0
+            d_b = d_sub[0] if d_sub[0] != 0 else 1.0
+            return {
+                "labels": common,
+                "oil_norm": [round((v / o_b) * 100.0, 2) for v in o_sub],
+                "defense_norm": [round((v / d_b) * 100.0, 2) for v in d_sub],
+                "oil_raw": [round(v, 2) for v in o_sub],
+                "defense_raw_bil": [round(v / 1000.0, 2) for v in d_sub],
+            }
 
     return {
-        "labels": common_months,
-        "oil_norm": [round((v / oil_base) * 100.0, 2) for v in oil_vals],
-        "defense_norm": [round((v / def_base) * 100.0, 2) for v in def_vals],
+        "labels": labels,
+        "oil_norm": oil_norm,
+        "defense_norm": [],
         "oil_raw": [round(v, 2) for v in oil_vals],
-        "defense_raw_bil": [round(v / 1000.0, 2) for v in def_vals],
+        "defense_raw_bil": [],
     }
 
 
