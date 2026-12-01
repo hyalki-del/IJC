@@ -1,0 +1,7 @@
+ijc-takip/
+├── .github/
+│   └── workflows/
+│       └── update.yml      # GitHub Actions otomasyon zamanlayıcısı
+├── fetch_data.py           # TEFAS ve Yahoo Finance veri çekme scripti
+├── index.html              # Canlı grafikleri ve yüzdeleri çizen arayüz
+└── requirements.txt        # Gerekli Python kütüphaneleri
