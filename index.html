@@ -1,120 +1,488 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IJC Canlı Takip Paneli</title>
+  <title>IJC Instrument — Index &amp; Benchmark Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f7f9; color: #18181b; padding: 24px; }
-    .container { max-width: 1020px; margin: 0 auto; }
-    h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
-    .sub { font-size: 13px; color: #52525b; margin-bottom: 16px; }
-    .chart-box { background: #fff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-    .chart-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
-    canvas { max-height: 260px; }
-    #overlayChart { max-height: 330px; }
-    .perf-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f4f4f5; font-size: 12px; }
-    .perf-item { background: #fafafa; border: 1px solid #ececef; border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; }
-    .pos { color: #15803d; font-weight: 700; }
-    .neg { color: #b91c1c; font-weight: 700; }
-    @media (max-width: 640px) { .perf-row { grid-template-columns: repeat(2, 1fr); } }
+    :root {
+      --bg-chassis: #e6e3dc;
+      --bg-panel: #f5f3ee;
+      --bg-inset: #ebe8e1;
+      --ink-primary: #181818;
+      --ink-secondary: #5a5853;
+      --ink-muted: #7c7972;
+      --border-hairline: #cfccc4;
+      --border-strong: #9e9a91;
+      --accent-orange: #e85d04;
+      --line-ijc: #181818;
+      --line-xsd: #e85d04;
+      --line-xutek: #2b6cb0;
+      --line-usd: #5a5853;
+      --pos: #1f6f43;
+      --neg: #b42318;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-chassis);
+      color: var(--ink-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+      padding: 24px 16px;
+    }
+
+    .instrument {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+    }
+
+    /* Top Control Strip */
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .power-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-orange);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .meta-readout {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-inset);
+    }
+
+    .spec-cell {
+      padding: 10px 20px;
+      border-right: 1px solid var(--border-hairline);
+      font-size: 11px;
+    }
+
+    .spec-cell:last-child {
+      border-right: 0;
+    }
+
+    .spec-label {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .spec-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Module / Graph Grid */
+    .module {
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 18px 20px;
+    }
+
+    .module:last-of-type {
+      border-bottom: 0;
+    }
+
+    .module-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .module-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .module-code {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    .canvas-wrap.tall {
+      height: 290px;
+    }
+
+    /* Tactile Return Readout Strip */
+    .returns-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin-top: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-inset);
+    }
+
+    .return-cell {
+      padding: 8px 12px;
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .return-cell:last-child {
+      border-right: 0;
+    }
+
+    .period-tag {
+      color: var(--ink-secondary);
+      font-size: 11px;
+    }
+
+    .delta-pos {
+      color: var(--pos);
+      font-weight: 600;
+    }
+
+    .delta-neg {
+      color: var(--neg);
+      font-weight: 600;
+    }
+
+    .footer-bar {
+      padding: 12px 20px;
+      background: var(--bg-inset);
+      border-top: 1px solid var(--border-strong);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 760px) {
+      .spec-strip,
+      .returns-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .spec-cell:nth-child(2n),
+      .return-cell:nth-child(2n) {
+        border-right: 0;
+      }
+
+      .spec-cell:nth-child(-n+2),
+      .return-cell:nth-child(-n+2) {
+        border-bottom: 1px solid var(--border-hairline);
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>IJC Fonu ve Referans Endeksler — Canlı Takip</h1>
-    <p class="sub" id="lastUpdate">Veriler yükleniyor...</p>
+  <main class="instrument">
+    <header class="header-bar">
+      <div class="title-group">
+        <span class="power-dot" aria-hidden="true"></span>
+        <h1>IJC / Benchmark Telemetry</h1>
+      </div>
+      <div class="meta-readout" id="lastUpdate">STATUS: LOADING ./data.json</div>
+    </header>
 
-    <div class="chart-box">
-      <div class="chart-title">0. Birleşik Pattern Karşılaştırması (1 Yıl Önce = 100)</div>
-      <canvas id="overlayChart"></canvas>
-    </div>
+    <section class="spec-strip" aria-label="Latest Readouts">
+      <div class="spec-cell">
+        <span class="spec-label">01 · IJC (TRY)</span>
+        <span class="spec-value" id="latest-IJC">--</span>
+      </div>
+      <div class="spec-cell">
+        <span class="spec-label">02 · XSD (USD)</span>
+        <span class="spec-value" id="latest-XSD">--</span>
+      </div>
+      <div class="spec-cell">
+        <span class="spec-label">03 · BIST TECH</span>
+        <span class="spec-value" id="latest-XUTEK">--</span>
+      </div>
+      <div class="spec-cell">
+        <span class="spec-label">04 · USD / TRY</span>
+        <span class="spec-value" id="latest-USDTRY">--</span>
+      </div>
+    </section>
 
-    <div class="chart-box">
-      <div class="chart-title">1. IJC — İş Portföy Yarı İletken Teknolojileri Fonu (TL)</div>
-      <canvas id="ijcChart"></canvas>
-      <div class="perf-row" id="perf-IJC"></div>
-    </div>
+    <section class="module">
+      <div class="module-head">
+        <span class="module-title">00 · Combined Normalized Pattern</span>
+        <span class="module-code">BASE = 100 · 1Y WINDOW</span>
+      </div>
+      <div class="canvas-wrap tall">
+        <canvas id="overlayChart"></canvas>
+      </div>
+    </section>
 
-    <div class="chart-box">
-      <div class="chart-title">2. ABD Yarı İletken — XSD ETF (USD)</div>
-      <canvas id="xsdChart"></canvas>
-      <div class="perf-row" id="perf-XSD"></div>
-    </div>
+    <section class="module">
+      <div class="module-head">
+        <span class="module-title">01 · IJC Variable Fund</span>
+        <span class="module-code">TEFAS · TRY</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="ijcChart"></canvas>
+      </div>
+      <div class="returns-grid" id="perf-IJC"></div>
+    </section>
 
-    <div class="chart-box">
-      <div class="chart-title">3. BIST Teknoloji — XUTEK Endeksi</div>
-      <canvas id="xutekChart"></canvas>
-      <div class="perf-row" id="perf-XUTEK"></div>
-    </div>
+    <section class="module">
+      <div class="module-head">
+        <span class="module-title">02 · S&amp;P Semiconductor Proxy (XSD)</span>
+        <span class="module-code">65% WEIGHT · USD</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="xsdChart"></canvas>
+      </div>
+      <div class="returns-grid" id="perf-XSD"></div>
+    </section>
 
-    <div class="chart-box">
-      <div class="chart-title">4. Dolar / TL — USD/TRY Kuru</div>
-      <canvas id="usdChart"></canvas>
-      <div class="perf-row" id="perf-USDTRY"></div>
-    </div>
-  </div>
+    <section class="module">
+      <div class="module-head">
+        <span class="module-title" id="bistTitle">03 · BIST Technology Index</span>
+        <span class="module-code" id="bistCode">35% WEIGHT · TRY</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="xutekChart"></canvas>
+      </div>
+      <div class="returns-grid" id="perf-XUTEK"></div>
+    </section>
+
+    <section class="module">
+      <div class="module-head">
+        <span class="module-title">04 · USD / TRY Exchange Rate</span>
+        <span class="module-code">FX OVERLAY · TRY</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="usdChart"></canvas>
+      </div>
+      <div class="returns-grid" id="perf-USDTRY"></div>
+    </section>
+
+    <footer class="footer-bar">
+      <span>BENCHMARK: 65% SEMICONDUCTORS + 35% BIST TECH + USD/TRY</span>
+      <span>INFORMATIONAL MODELING ONLY — NOT INVESTMENT ADVICE</span>
+    </footer>
+  </main>
 
   <script>
-    const fmtPct = (v) => {
-      const cls = v >= 0 ? "pos" : "neg";
-      const sign = v >= 0 ? "+%" : "-%";
-      return `<span class="${cls}">${sign}${Math.abs(v).toFixed(2)}</span>`;
+    Chart.defaults.font.family = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = "#5a5853";
+
+    const fmtDelta = (v) => {
+      const num = Number(v ?? 0);
+      const cls = num >= 0 ? "delta-pos" : "delta-neg";
+      const sign = num >= 0 ? "+" : "-";
+      return `<span class="${cls}">${sign}${Math.abs(num).toFixed(2)}%</span>`;
     };
 
-    const renderPerf = (id, r) => {
+    const renderReturns = (id, r) => {
+      const ret = r || { "1M": 0, "3M": 0, "6M": 0, "12M": 0 };
       document.getElementById(id).innerHTML = `
-        <div class="perf-item"><span>1 Aylık</span>${fmtPct(r["1M"])}</div>
-        <div class="perf-item"><span>3 Aylık</span>${fmtPct(r["3M"])}</div>
-        <div class="perf-item"><span>6 Aylık</span>${fmtPct(r["6M"])}</div>
-        <div class="perf-item"><span>12 Aylık</span>${fmtPct(r["12M"])}</div>
+        <div class="return-cell"><span class="period-tag">1M</span>${fmtDelta(ret["1M"])}</div>
+        <div class="return-cell"><span class="period-tag">3M</span>${fmtDelta(ret["3M"])}</div>
+        <div class="return-cell"><span class="period-tag">6M</span>${fmtDelta(ret["6M"])}</div>
+        <div class="return-cell"><span class="period-tag">12M</span>${fmtDelta(ret["12M"])}</div>
       `;
     };
 
-    const norm = (arr) => arr.map(v => +((v / arr[0]) * 100).toFixed(2));
+    const lastValid = (arr, decimals) => {
+      if (!Array.isArray(arr)) return "--";
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (arr[i] !== null && arr[i] !== undefined && !Number.isNaN(Number(arr[i]))) {
+          return Number(arr[i]).toFixed(decimals);
+        }
+      }
+      return "--";
+    };
+
+    const normalize100 = (arr) => {
+      const first = arr.find((v) => v !== null && v !== undefined && Number(v) !== 0);
+      if (!first) return arr;
+      return arr.map((v) => (v === null || v === undefined ? null : +((Number(v) / Number(first)) * 100).toFixed(2)));
+    };
+
+    const baseScales = {
+      x: {
+        grid: { display: false },
+        border: { color: "#9e9a91" },
+        ticks: { maxTicksLimit: 10, maxRotation: 0 }
+      },
+      y: {
+        grid: { color: "#e2dfd7", lineWidth: 1 },
+        border: { color: "#9e9a91", dash: [2, 2] },
+        ticks: { maxTicksLimit: 5 }
+      }
+    };
 
     fetch("./data.json?t=" + Date.now())
-      .then(res => res.json())
-      .then(d => {
-        document.getElementById("lastUpdate").textContent =
-          `Son Güncelleme: ${d.updated_at} · Ölçüt: %65 ABD Yarı İletken (XSD) · %35 BIST Teknoloji (XUTEK) · USD/TRY`;
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then((d) => {
+        document.getElementById("lastUpdate").textContent = `UPDATED: ${d.updated_at || "N/A"}`;
+
+        if (d.bist_series_label) {
+          document.getElementById("bistTitle").textContent = `03 · ${d.bist_series_label}`;
+        }
+
+        document.getElementById("latest-IJC").textContent = lastValid(d.series.IJC, 4) + " TRY";
+        document.getElementById("latest-XSD").textContent = "$" + lastValid(d.series.XSD, 2);
+        document.getElementById("latest-XUTEK").textContent = lastValid(d.series.XUTEK, 2);
+        document.getElementById("latest-USDTRY").textContent = lastValid(d.series.USDTRY, 4) + " TRY";
 
         new Chart(document.getElementById("overlayChart"), {
           type: "line",
           data: {
             labels: d.dates,
             datasets: [
-              { label: "IJC (TL)", data: norm(d.series.IJC), borderColor: "#7c3aed", borderWidth: 2.4, pointRadius: 0, tension: 0.2 },
-              { label: "XSD (USD)", data: norm(d.series.XSD), borderColor: "#2563eb", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
-              { label: "XUTEK", data: norm(d.series.XUTEK), borderColor: "#059669", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
-              { label: "USD/TRY", data: norm(d.series.USDTRY), borderColor: "#d97706", borderWidth: 1.8, borderDash: [4,4], pointRadius: 0, tension: 0.2 }
+              {
+                label: "IJC (TRY)",
+                data: normalize100(d.series.IJC),
+                borderColor: "#181818",
+                backgroundColor: "#181818",
+                borderWidth: 2.2,
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.1
+              },
+              {
+                label: "XSD (USD)",
+                data: normalize100(d.series.XSD),
+                borderColor: "#e85d04",
+                backgroundColor: "#e85d04",
+                borderWidth: 1.8,
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.1
+              },
+              {
+                label: d.bist_series_label || "BIST TECH",
+                data: normalize100(d.series.XUTEK),
+                borderColor: "#2b6cb0",
+                backgroundColor: "#2b6cb0",
+                borderWidth: 1.6,
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.1
+              },
+              {
+                label: "USD/TRY",
+                data: normalize100(d.series.USDTRY),
+                borderColor: "#7c7972",
+                backgroundColor: "#7c7972",
+                borderWidth: 1.6,
+                borderDash: [4, 3],
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.1
+              }
             ]
           },
           options: {
             responsive: true,
+            maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
-            scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } } }
+            plugins: {
+              legend: {
+                display: true,
+                position: "top",
+                align: "start",
+                labels: { boxWidth: 14, boxHeight: 2, padding: 14 }
+              }
+            },
+            scales: baseScales
           }
         });
 
-        const drawSingle = (canvasId, key, color) => {
+        const drawSeries = (canvasId, key, color) => {
           new Chart(document.getElementById(canvasId), {
             type: "line",
-            data: { labels: d.dates, datasets: [{ data: d.series[key], borderColor: color, borderWidth: 2, pointRadius: 0, tension: 0.2 }] },
-            options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } } } }
+            data: {
+              labels: d.dates,
+              datasets: [
+                {
+                  data: d.series[key],
+                  borderColor: color,
+                  borderWidth: 1.8,
+                  pointRadius: 0,
+                  spanGaps: true,
+                  tension: 0.1
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: baseScales
+            }
           });
-          renderPerf("perf-" + key, d.returns[key]);
+          renderReturns("perf-" + key, d.returns[key]);
         };
 
-        drawSingle("ijcChart", "IJC", "#7c3aed");
-        drawSingle("xsdChart", "XSD", "#2563eb");
-        drawSingle("xutekChart", "XUTEK", "#059669");
-        drawSingle("usdChart", "USDTRY", "#d97706");
+        drawSeries("ijcChart", "IJC", "#181818");
+        drawSeries("xsdChart", "XSD", "#e85d04");
+        drawSeries("xutekChart", "XUTEK", "#2b6cb0");
+        drawSeries("usdChart", "USDTRY", "#5a5853");
       })
       .catch(() => {
-        document.getElementById("lastUpdate").textContent = "Henüz data.json oluşmadı. GitHub Actions sekmesinden ilk çalıştırmayı tetikleyin.";
+        document.getElementById("lastUpdate").textContent = "STATUS: ./data.json NOT FOUND — RUN WORKFLOW";
+        ["IJC", "XSD", "XUTEK", "USDTRY"].forEach((k) => renderReturns("perf-" + k, null));
       });
   </script>
 </body>
