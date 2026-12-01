@@ -1,4 +1,4 @@
-yfinance
-tefas-crawler
-pandas
-requests
+tefas-crawler>=0.6.0
+yfinance>=0.2.40
+pandas>=2.1.0
+requests>=2.31.0
