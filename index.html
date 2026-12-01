@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IJC Canlı Takip Paneli</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f6f7f9; color: #18181b; padding: 24px; }
+    .container { max-width: 1020px; margin: 0 auto; }
+    h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #52525b; margin-bottom: 16px; }
+    .chart-box { background: #fff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .chart-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    canvas { max-height: 260px; }
+    #overlayChart { max-height: 330px; }
+    .perf-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f4f4f5; font-size: 12px; }
+    .perf-item { background: #fafafa; border: 1px solid #ececef; border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; }
+    .pos { color: #15803d; font-weight: 700; }
+    .neg { color: #b91c1c; font-weight: 700; }
+    @media (max-width: 640px) { .perf-row { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>IJC Fonu ve Referans Endeksler — Canlı Takip</h1>
+    <p class="sub" id="lastUpdate">Veriler yükleniyor...</p>
+
+    <div class="chart-box">
+      <div class="chart-title">0. Birleşik Pattern Karşılaştırması (1 Yıl Önce = 100)</div>
+      <canvas id="overlayChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-title">1. IJC — İş Portföy Yarı İletken Teknolojileri Fonu (TL)</div>
+      <canvas id="ijcChart"></canvas>
+      <div class="perf-row" id="perf-IJC"></div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-title">2. ABD Yarı İletken — XSD ETF (USD)</div>
+      <canvas id="xsdChart"></canvas>
+      <div class="perf-row" id="perf-XSD"></div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-title">3. BIST Teknoloji — XUTEK Endeksi</div>
+      <canvas id="xutekChart"></canvas>
+      <div class="perf-row" id="perf-XUTEK"></div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-title">4. Dolar / TL — USD/TRY Kuru</div>
+      <canvas id="usdChart"></canvas>
+      <div class="perf-row" id="perf-USDTRY"></div>
+    </div>
+  </div>
+
+  <script>
+    const fmtPct = (v) => {
+      const cls = v >= 0 ? "pos" : "neg";
+      const sign = v >= 0 ? "+%" : "-%";
+      return `<span class="${cls}">${sign}${Math.abs(v).toFixed(2)}</span>`;
+    };
+
+    const renderPerf = (id, r) => {
+      document.getElementById(id).innerHTML = `
+        <div class="perf-item"><span>1 Aylık</span>${fmtPct(r["1M"])}</div>
+        <div class="perf-item"><span>3 Aylık</span>${fmtPct(r["3M"])}</div>
+        <div class="perf-item"><span>6 Aylık</span>${fmtPct(r["6M"])}</div>
+        <div class="perf-item"><span>12 Aylık</span>${fmtPct(r["12M"])}</div>
+      `;
+    };
+
+    const norm = (arr) => arr.map(v => +((v / arr[0]) * 100).toFixed(2));
+
+    fetch("./data.json?t=" + Date.now())
+      .then(res => res.json())
+      .then(d => {
+        document.getElementById("lastUpdate").textContent =
+          `Son Güncelleme: ${d.updated_at} · Ölçüt: %65 ABD Yarı İletken (XSD) · %35 BIST Teknoloji (XUTEK) · USD/TRY`;
+
+        new Chart(document.getElementById("overlayChart"), {
+          type: "line",
+          data: {
+            labels: d.dates,
+            datasets: [
+              { label: "IJC (TL)", data: norm(d.series.IJC), borderColor: "#7c3aed", borderWidth: 2.4, pointRadius: 0, tension: 0.2 },
+              { label: "XSD (USD)", data: norm(d.series.XSD), borderColor: "#2563eb", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+              { label: "XUTEK", data: norm(d.series.XUTEK), borderColor: "#059669", borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+              { label: "USD/TRY", data: norm(d.series.USDTRY), borderColor: "#d97706", borderWidth: 1.8, borderDash: [4,4], pointRadius: 0, tension: 0.2 }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false },
+            scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } } }
+          }
+        });
+
+        const drawSingle = (canvasId, key, color) => {
+          new Chart(document.getElementById(canvasId), {
+            type: "line",
+            data: { labels: d.dates, datasets: [{ data: d.series[key], borderColor: color, borderWidth: 2, pointRadius: 0, tension: 0.2 }] },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } } } }
+          });
+          renderPerf("perf-" + key, d.returns[key]);
+        };
+
+        drawSingle("ijcChart", "IJC", "#7c3aed");
+        drawSingle("xsdChart", "XSD", "#2563eb");
+        drawSingle("xutekChart", "XUTEK", "#059669");
+        drawSingle("usdChart", "USDTRY", "#d97706");
+      })
+      .catch(() => {
+        document.getElementById("lastUpdate").textContent = "Henüz data.json oluşmadı. GitHub Actions sekmesinden ilk çalıştırmayı tetikleyin.";
+      });
+  </script>
+</body>
+</html>
