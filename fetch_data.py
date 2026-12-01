@@ -162,47 +162,98 @@ def build_normalized_overlay(series_map: dict) -> dict:
     }
 
 
-def fetch_macro_oil_defense(months: int = 24) -> dict:
-    start_date = (datetime.now(timezone.utc) - timedelta(days=months * 32)).strftime("%Y-%m-%d")
-    end_date = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d")
+def _fetch_mts_defense_monthly(start_str: str) -> pd.Series:
+    mts_url = (
+        "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+        f"v1/accounting/mts/mts_table_5?filter=record_date:gte:{start_str}"
+        "&sort=-record_date&page[size]=1000"
+    )
+    resp = requests.get(mts_url, timeout=25)
+    resp.raise_for_status()
+    records = resp.json().get("data", [])
 
-    oil_series = fetch_yf_close(["BZ=F", "CL=F"], start_date, end_date)
+    rows = []
+    for r in records:
+        desc = (r.get("classification_desc") or "").lower()
+        if "department of defense" in desc and ("military" in desc or "dod" in desc):
+            for field in (
+                "current_month_net_outly_amt",
+                "current_month_gross_outly_amt",
+                "current_fytd_net_outly_amt",
+            ):
+                raw_val = r.get(field)
+                if raw_val not in (None, "", "null"):
+                    try:
+                        rows.append({"ym": str(r["record_date"])[:7], "val_mil": float(raw_val)})
+                        break
+                    except ValueError:
+                        continue
+    if not rows:
+        return pd.Series(dtype=float)
+    df = pd.DataFrame(rows).drop_duplicates(subset=["ym"], keep="last").sort_values("ym")
+    return df.set_index("ym")["val_mil"]
+
+
+def _fetch_usaspending_defense_monthly(start_str: str, end_str: str) -> pd.Series:
+    url = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
+    body = {
+        "group": "month",
+        "filters": {
+            "time_period": [{"start_date": start_str, "end_date": end_str}],
+            "agencies": [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}],
+        },
+    }
+    resp = requests.post(url, json=body, timeout=25)
+    resp.raise_for_status()
+    results = resp.json().get("results", [])
+
+    rows = []
+    for item in results:
+        tp = item.get("time_period") or {}
+        fy = tp.get("fiscal_year")
+        month_num = tp.get("month")
+        amt = item.get("aggregated_amount")
+        if fy is not None and month_num is not None and amt is not None:
+            m_int = int(month_num)
+            fy_int = int(fy)
+            if 1 <= m_int <= 12:
+                cal_year = fy_int - 1 if m_int >= 10 else fy_int
+                ym = f"{cal_year:04d}-{m_int:02d}"
+                rows.append({"ym": ym, "val_mil": float(amt) / 1e6})
+
+    if not rows:
+        return pd.Series(dtype=float)
+    df = pd.DataFrame(rows).drop_duplicates(subset=["ym"], keep="last").sort_values("ym")
+    return df.set_index("ym")["val_mil"]
+
+
+def fetch_macro_oil_defense(months: int = 24) -> dict:
+    now_utc = datetime.now(timezone.utc)
+    start_dt = (now_utc - timedelta(days=months * 32)).date()
+    end_dt = now_utc.date()
+    start_str = start_dt.strftime("%Y-%m-%d")
+    end_str = end_dt.strftime("%Y-%m-%d")
+    yf_end_str = (end_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    oil_series = fetch_yf_close(["BZ=F", "CL=F"], start_str, yf_end_str)
     if oil_series.empty:
+        print("[WARN] Oil series (BZ=F / CL=F) returned empty.")
         return {"labels": [], "oil_norm": [], "defense_norm": [], "oil_raw": [], "defense_raw_bil": []}
 
     oil_monthly = oil_series.resample("ME").last().dropna()
     oil_monthly.index = oil_monthly.index.strftime("%Y-%m")
 
-    mts_url = (
-        "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
-        f"v1/accounting/mts/mts_table_5?filter=record_date:gte:{start_date}&page[size]=1000"
-    )
     def_series = pd.Series(dtype=float)
     try:
-        resp = requests.get(mts_url, timeout=25)
-        resp.raise_for_status()
-        records = resp.json().get("data", [])
-        rows = []
-        for r in records:
-            desc = (r.get("classification_desc") or "").lower()
-            if "defense" in desc and ("military" in desc or "dod" in desc):
-                for field in (
-                    "current_month_net_outly_amt",
-                    "current_month_gross_outly_amt",
-                    "current_fytd_net_outly_amt",
-                ):
-                    raw_val = r.get(field)
-                    if raw_val not in (None, "", "null"):
-                        try:
-                            rows.append({"ym": str(r["record_date"])[:7], "val_mil": float(raw_val)})
-                            break
-                        except ValueError:
-                            continue
-        if rows:
-            def_df = pd.DataFrame(rows).drop_duplicates(subset=["ym"], keep="last").sort_values("ym")
-            def_series = def_df.set_index("ym")["val_mil"]
+        def_series = _fetch_mts_defense_monthly(start_str)
     except Exception as exc:
         print(f"[WARN] Treasury MTS fetch failed: {exc}")
+
+    if def_series.empty:
+        try:
+            def_series = _fetch_usaspending_defense_monthly(start_str, end_str)
+        except Exception as exc:
+            print(f"[WARN] USAspending DoD fetch failed: {exc}")
 
     labels = sorted(oil_monthly.index)
     oil_vals = [float(oil_monthly[m]) for m in labels]
