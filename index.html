@@ -1,25 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IJC Instrument — Index &amp; Benchmark Monitor</title>
+  <title>IJC Instrument — Compact Grid &amp; Lightbox</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --bg-chassis: #e6e3dc;
       --bg-panel: #f5f3ee;
       --bg-inset: #ebe8e1;
+      --bg-hover: #efece5;
       --ink-primary: #181818;
       --ink-secondary: #5a5853;
       --ink-muted: #7c7972;
       --border-hairline: #cfccc4;
       --border-strong: #9e9a91;
       --accent-orange: #e85d04;
-      --line-ijc: #181818;
-      --line-xsd: #e85d04;
-      --line-xutek: #2b6cb0;
-      --line-usd: #5a5853;
       --pos: #1f6f43;
       --neg: #b42318;
     }
@@ -36,26 +33,25 @@
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
       font-variant-numeric: tabular-nums;
       line-height: 1.4;
-      padding: 24px 16px;
+      padding: 20px 16px;
     }
 
     .instrument {
-      max-width: 1040px;
+      max-width: 1080px;
       margin: 0 auto;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
     }
 
-    /* Top Control Strip */
+    /* Üst Kontrol Şeridi */
     .header-bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 12px;
-      padding: 16px 20px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--border-strong);
-      background: var(--bg-panel);
     }
 
     .title-group {
@@ -73,29 +69,29 @@
     }
 
     h1 {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       letter-spacing: 0.06em;
       text-transform: uppercase;
     }
 
     .meta-readout {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--ink-secondary);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
+    /* Anlık Değer Şeridi */
     .spec-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      border-bottom: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-strong);
       background: var(--bg-inset);
     }
 
     .spec-cell {
-      padding: 10px 20px;
+      padding: 10px 18px;
       border-right: 1px solid var(--border-hairline);
-      font-size: 11px;
     }
 
     .spec-cell:last-child {
@@ -104,6 +100,7 @@
 
     .spec-label {
       display: block;
+      font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--ink-muted);
@@ -113,69 +110,97 @@
     .spec-value {
       font-size: 13px;
       font-weight: 600;
-      color: var(--ink-primary);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    /* Module / Graph Grid */
-    .module {
-      border-bottom: 1px solid var(--border-hairline);
-      padding: 18px 20px;
+    /* Kompakt Dikdörtgen Modül Izgarası */
+    .grid-modules {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
     }
 
-    .module:last-of-type {
+    .module {
+      padding: 14px 18px;
+      border-right: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .module:hover {
+      background: var(--bg-hover);
+    }
+
+    .module.wide {
+      grid-column: 1 / -1;
+      border-right: 0;
+    }
+
+    .module:not(.wide):nth-of-type(odd) {
+      border-right: 0;
+    }
+
+    .module:nth-last-child(-n+2):not(.wide) {
       border-bottom: 0;
     }
 
     .module-head {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
       border-bottom: 1px solid var(--border-hairline);
     }
 
     .module-title {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
 
-    .module-code {
-      font-size: 11px;
+    .expand-hint {
+      font-size: 10px;
       color: var(--ink-muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      border: 1px solid var(--border-hairline);
+      padding: 1px 6px;
+      background: var(--bg-inset);
+    }
+
+    .module:hover .expand-hint {
+      border-color: var(--accent-orange);
+      color: var(--ink-primary);
     }
 
     .canvas-wrap {
       position: relative;
-      height: 230px;
+      height: 135px;
       width: 100%;
     }
 
-    .canvas-wrap.tall {
-      height: 290px;
+    .canvas-wrap.wide-height {
+      height: 165px;
     }
 
-    /* Tactile Return Readout Strip */
+    /* Kompakt Dönemsel Getiri Şeridi */
     .returns-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      margin-top: 14px;
+      margin-top: 10px;
       border: 1px solid var(--border-hairline);
       background: var(--bg-inset);
     }
 
     .return-cell {
-      padding: 8px 12px;
+      padding: 5px 8px;
       border-right: 1px solid var(--border-hairline);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12px;
+      font-size: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
@@ -185,7 +210,7 @@
 
     .period-tag {
       color: var(--ink-secondary);
-      font-size: 11px;
+      font-size: 10px;
     }
 
     .delta-pos {
@@ -199,10 +224,10 @@
     }
 
     .footer-bar {
-      padding: 12px 20px;
+      padding: 10px 20px;
       background: var(--bg-inset);
       border-top: 1px solid var(--border-strong);
-      font-size: 11px;
+      font-size: 10px;
       color: var(--ink-secondary);
       display: flex;
       justify-content: space-between;
@@ -210,20 +235,100 @@
       gap: 8px;
     }
 
+    /* Büyütme Modalı (Lightbox) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 24, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 960px;
+      background: var(--bg-panel);
+      border: 1px solid var(--ink-primary);
+      padding: 20px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .modal-close {
+      appearance: none;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-primary);
+      width: 30px;
+      height: 30px;
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: var(--accent-orange);
+      border-color: var(--accent-orange);
+      color: #ffffff;
+    }
+
+    .modal-canvas-wrap {
+      position: relative;
+      height: 380px;
+      width: 100%;
+    }
+
     @media (max-width: 760px) {
       .spec-strip,
-      .returns-grid {
-        grid-template-columns: repeat(2, 1fr);
+      .grid-modules {
+        grid-template-columns: 1fr;
       }
 
-      .spec-cell:nth-child(2n),
-      .return-cell:nth-child(2n) {
+      .module {
+        border-right: 0 !important;
+        border-bottom: 1px solid var(--border-hairline) !important;
+      }
+
+      .module:last-child {
+        border-bottom: 0 !important;
+      }
+
+      .spec-cell {
         border-right: 0;
+        border-bottom: 1px solid var(--border-hairline);
       }
 
-      .spec-cell:nth-child(-n+2),
-      .return-cell:nth-child(-n+2) {
-        border-bottom: 1px solid var(--border-hairline);
+      .spec-cell:last-child {
+        border-bottom: 0;
+      }
+
+      .modal-canvas-wrap {
+        height: 270px;
       }
     }
   </style>
@@ -235,10 +340,10 @@
         <span class="power-dot" aria-hidden="true"></span>
         <h1>IJC / Benchmark Telemetry</h1>
       </div>
-      <div class="meta-readout" id="lastUpdate">STATUS: LOADING ./data.json</div>
+      <div class="meta-readout" id="lastUpdate">DURUM: ./data.json YÜKLENİYOR</div>
     </header>
 
-    <section class="spec-strip" aria-label="Latest Readouts">
+    <section class="spec-strip" aria-label="Son Değerler">
       <div class="spec-cell">
         <span class="spec-label">01 · IJC (TRY)</span>
         <span class="spec-value" id="latest-IJC">--</span>
@@ -248,7 +353,7 @@
         <span class="spec-value" id="latest-XSD">--</span>
       </div>
       <div class="spec-cell">
-        <span class="spec-label">03 · BIST TECH</span>
+        <span class="spec-label">03 · BIST TEKNOLOJİ</span>
         <span class="spec-value" id="latest-XUTEK">--</span>
       </div>
       <div class="spec-cell">
@@ -257,70 +362,94 @@
       </div>
     </section>
 
-    <section class="module">
-      <div class="module-head">
-        <span class="module-title">00 · Combined Normalized Pattern</span>
-        <span class="module-code">BASE = 100 · 1Y WINDOW</span>
-      </div>
-      <div class="canvas-wrap tall">
-        <canvas id="overlayChart"></canvas>
-      </div>
-    </section>
+    <div class="grid-modules">
+      <!-- 00: Üst Geniş Birleşik Grafik -->
+      <section class="module wide" data-chart-key="OVERLAY" role="button" tabindex="0" aria-label="Birleşik grafiği büyüt">
+        <div class="module-head">
+          <span class="module-title">00 · Birleşik Normalize Pattern (Baz = 100 · 1Y)</span>
+          <span class="expand-hint">+ BÜYÜT</span>
+        </div>
+        <div class="canvas-wrap wide-height">
+          <canvas id="overlayChart"></canvas>
+        </div>
+      </section>
 
-    <section class="module">
-      <div class="module-head">
-        <span class="module-title">01 · IJC Variable Fund</span>
-        <span class="module-code">TEFAS · TRY</span>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="ijcChart"></canvas>
-      </div>
-      <div class="returns-grid" id="perf-IJC"></div>
-    </section>
+      <!-- 01: IJC -->
+      <section class="module" data-chart-key="IJC" role="button" tabindex="0" aria-label="IJC grafiğini büyüt">
+        <div class="module-head">
+          <span class="module-title">01 · IJC Değişken Fon (TRY)</span>
+          <span class="expand-hint">+ BÜYÜT</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="ijcChart"></canvas>
+        </div>
+        <div class="returns-grid" id="perf-IJC"></div>
+      </section>
 
-    <section class="module">
-      <div class="module-head">
-        <span class="module-title">02 · S&amp;P Semiconductor Proxy (XSD)</span>
-        <span class="module-code">65% WEIGHT · USD</span>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="xsdChart"></canvas>
-      </div>
-      <div class="returns-grid" id="perf-XSD"></div>
-    </section>
+      <!-- 02: XSD -->
+      <section class="module" data-chart-key="XSD" role="button" tabindex="0" aria-label="XSD grafiğini büyüt">
+        <div class="module-head">
+          <span class="module-title">02 · XSD Yarı İletken (%65 · USD)</span>
+          <span class="expand-hint">+ BÜYÜT</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="xsdChart"></canvas>
+        </div>
+        <div class="returns-grid" id="perf-XSD"></div>
+      </section>
 
-    <section class="module">
-      <div class="module-head">
-        <span class="module-title" id="bistTitle">03 · BIST Technology Index</span>
-        <span class="module-code" id="bistCode">35% WEIGHT · TRY</span>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="xutekChart"></canvas>
-      </div>
-      <div class="returns-grid" id="perf-XUTEK"></div>
-    </section>
+      <!-- 03: XUTEK -->
+      <section class="module" data-chart-key="XUTEK" role="button" tabindex="0" aria-label="BIST Teknoloji grafiğini büyüt">
+        <div class="module-head">
+          <span class="module-title" id="bistTitle">03 · BIST Teknoloji (%35 · TRY)</span>
+          <span class="expand-hint">+ BÜYÜT</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="xutekChart"></canvas>
+        </div>
+        <div class="returns-grid" id="perf-XUTEK"></div>
+      </section>
 
-    <section class="module">
-      <div class="module-head">
-        <span class="module-title">04 · USD / TRY Exchange Rate</span>
-        <span class="module-code">FX OVERLAY · TRY</span>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="usdChart"></canvas>
-      </div>
-      <div class="returns-grid" id="perf-USDTRY"></div>
-    </section>
+      <!-- 04: USDTRY -->
+      <section class="module" data-chart-key="USDTRY" role="button" tabindex="0" aria-label="USD/TRY grafiğini büyüt">
+        <div class="module-head">
+          <span class="module-title">04 · USD / TRY Kuru</span>
+          <span class="expand-hint">+ BÜYÜT</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="usdChart"></canvas>
+        </div>
+        <div class="returns-grid" id="perf-USDTRY"></div>
+      </section>
+    </div>
 
     <footer class="footer-bar">
-      <span>BENCHMARK: 65% SEMICONDUCTORS + 35% BIST TECH + USD/TRY</span>
-      <span>INFORMATIONAL MODELING ONLY — NOT INVESTMENT ADVICE</span>
+      <span>ÖLÇÜT: %65 S&amp;P YARI İLETKEN + %35 BIST TEKNOLOJİ + USD/TRY</span>
+      <span>BİLGİLENDİRME AMAÇLIDIR — YATIRIM TAVSİYESİ DEĞİLDİR</span>
     </footer>
   </main>
 
+  <!-- Büyütme Penceresi (Modal) -->
+  <div class="modal-backdrop" id="chartModal" aria-hidden="true">
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <span class="modal-title" id="modalTitle">DETAY GÖRÜNÜM</span>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Kapat">X</button>
+      </div>
+      <div class="modal-canvas-wrap">
+        <canvas id="modalCanvas"></canvas>
+      </div>
+      <div class="returns-grid" id="modalReturns"></div>
+    </div>
+  </div>
+
   <script>
     Chart.defaults.font.family = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-    Chart.defaults.font.size = 11;
+    Chart.defaults.font.size = 10;
     Chart.defaults.color = "#5a5853";
+
+    let rawData = null;
+    let modalChartInstance = null;
 
     const fmtDelta = (v) => {
       const num = Number(v ?? 0);
@@ -329,14 +458,18 @@
       return `<span class="${cls}">${sign}${Math.abs(num).toFixed(2)}%</span>`;
     };
 
-    const renderReturns = (id, r) => {
+    const buildReturnsHTML = (r) => {
       const ret = r || { "1M": 0, "3M": 0, "6M": 0, "12M": 0 };
-      document.getElementById(id).innerHTML = `
-        <div class="return-cell"><span class="period-tag">1M</span>${fmtDelta(ret["1M"])}</div>
-        <div class="return-cell"><span class="period-tag">3M</span>${fmtDelta(ret["3M"])}</div>
-        <div class="return-cell"><span class="period-tag">6M</span>${fmtDelta(ret["6M"])}</div>
-        <div class="return-cell"><span class="period-tag">12M</span>${fmtDelta(ret["12M"])}</div>
+      return `
+        <div class="return-cell"><span class="period-tag">1A</span>${fmtDelta(ret["1M"])}</div>
+        <div class="return-cell"><span class="period-tag">3A</span>${fmtDelta(ret["3M"])}</div>
+        <div class="return-cell"><span class="period-tag">6A</span>${fmtDelta(ret["6M"])}</div>
+        <div class="return-cell"><span class="period-tag">12A</span>${fmtDelta(ret["12M"])}</div>
       `;
+    };
+
+    const renderReturns = (id, r) => {
+      document.getElementById(id).innerHTML = buildReturnsHTML(r);
     };
 
     const lastValid = (arr, decimals) => {
@@ -355,29 +488,208 @@
       return arr.map((v) => (v === null || v === undefined ? null : +((Number(v) / Number(first)) * 100).toFixed(2)));
     };
 
-    const baseScales = {
+    const compactScales = {
       x: {
         grid: { display: false },
         border: { color: "#9e9a91" },
-        ticks: { maxTicksLimit: 10, maxRotation: 0 }
+        ticks: { maxTicksLimit: 6, maxRotation: 0 }
       },
       y: {
         grid: { color: "#e2dfd7", lineWidth: 1 },
         border: { color: "#9e9a91", dash: [2, 2] },
-        ticks: { maxTicksLimit: 5 }
+        ticks: { maxTicksLimit: 4 }
       }
     };
 
+    const expandedScales = {
+      x: {
+        grid: { display: false },
+        border: { color: "#9e9a91" },
+        ticks: { maxTicksLimit: 12, maxRotation: 0, font: { size: 11 } }
+      },
+      y: {
+        grid: { color: "#e2dfd7", lineWidth: 1 },
+        border: { color: "#9e9a91", dash: [2, 2] },
+        ticks: { maxTicksLimit: 7, font: { size: 11 } }
+      }
+    };
+
+    function getOverlayConfig(d, isExpanded) {
+      return {
+        type: "line",
+        data: {
+          labels: d.dates,
+          datasets: [
+            {
+              label: "IJC (TRY)",
+              data: normalize100(d.series.IJC),
+              borderColor: "#181818",
+              backgroundColor: "#181818",
+              borderWidth: isExpanded ? 2.4 : 1.8,
+              pointRadius: 0,
+              spanGaps: true,
+              tension: 0.1
+            },
+            {
+              label: "XSD (USD)",
+              data: normalize100(d.series.XSD),
+              borderColor: "#e85d04",
+              backgroundColor: "#e85d04",
+              borderWidth: isExpanded ? 2 : 1.5,
+              pointRadius: 0,
+              spanGaps: true,
+              tension: 0.1
+            },
+            {
+              label: d.bist_series_label || "BIST TECH",
+              data: normalize100(d.series.XUTEK),
+              borderColor: "#2b6cb0",
+              backgroundColor: "#2b6cb0",
+              borderWidth: isExpanded ? 1.9 : 1.4,
+              pointRadius: 0,
+              spanGaps: true,
+              tension: 0.1
+            },
+            {
+              label: "USD/TRY",
+              data: normalize100(d.series.USDTRY),
+              borderColor: "#7c7972",
+              backgroundColor: "#7c7972",
+              borderWidth: isExpanded ? 1.8 : 1.4,
+              borderDash: [4, 3],
+              pointRadius: 0,
+              spanGaps: true,
+              tension: 0.1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              display: true,
+              position: "top",
+              align: "start",
+              labels: { boxWidth: 12, boxHeight: 2, padding: 10, font: { size: isExpanded ? 11 : 10 } }
+            }
+          },
+          scales: isExpanded ? expandedScales : compactScales
+        }
+      };
+    }
+
+    function getSingleConfig(d, key, color, isExpanded) {
+      return {
+        type: "line",
+        data: {
+          labels: d.dates,
+          datasets: [
+            {
+              data: d.series[key],
+              borderColor: color,
+              borderWidth: isExpanded ? 2.2 : 1.6,
+              pointRadius: isExpanded ? 1.5 : 0,
+              spanGaps: true,
+              tension: 0.1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { display: false } },
+          scales: isExpanded ? expandedScales : compactScales
+        }
+      };
+    }
+
+    const modalEl = document.getElementById("chartModal");
+    const modalTitleEl = document.getElementById("modalTitle");
+    const modalReturnsEl = document.getElementById("modalReturns");
+
+    function openModal(key) {
+      if (!rawData) return;
+
+      const meta = {
+        OVERLAY: { title: "00 · Birleşik Normalize Pattern (Baz = 100 · 1Y)", color: null },
+        IJC: { title: "01 · IJC — İş Portföy Yarı İletken Teknolojileri Fonu (TRY)", color: "#181818" },
+        XSD: { title: "02 · XSD — S&P Semiconductor ETF (%65 Ağırlık · USD)", color: "#e85d04" },
+        XUTEK: { title: `03 · ${rawData.bist_series_label || "BIST Teknoloji"} (%35 Ağırlık · TRY)`, color: "#2b6cb0" },
+        USDTRY: { title: "04 · USD / TRY Döviz Kuru", color: "#5a5853" }
+      }[key];
+
+      if (!meta) return;
+
+      modalTitleEl.textContent = meta.title;
+
+      if (key === "OVERLAY") {
+        modalReturnsEl.style.display = "none";
+      } else {
+        modalReturnsEl.style.display = "grid";
+        modalReturnsEl.innerHTML = buildReturnsHTML(rawData.returns[key]);
+      }
+
+      modalEl.classList.add("open");
+      modalEl.setAttribute("aria-hidden", "false");
+
+      if (modalChartInstance) {
+        modalChartInstance.destroy();
+      }
+
+      const ctx = document.getElementById("modalCanvas");
+      const cfg = key === "OVERLAY"
+        ? getOverlayConfig(rawData, true)
+        : getSingleConfig(rawData, key, meta.color, true);
+
+      modalChartInstance = new Chart(ctx, cfg);
+    }
+
+    function closeModal() {
+      modalEl.classList.remove("open");
+      modalEl.setAttribute("aria-hidden", "true");
+      if (modalChartInstance) {
+        modalChartInstance.destroy();
+        modalChartInstance = null;
+      }
+    }
+
+    // Karta tıklama ve klavye ile açma
+    document.querySelectorAll(".module[data-chart-key]").forEach((card) => {
+      card.addEventListener("click", () => openModal(card.dataset.chartKey));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openModal(card.dataset.chartKey);
+        }
+      });
+    });
+
+    // "X" butonu, arka plan tıklaması ve ESC tuşu ile kapatma
+    document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+    modalEl.addEventListener("click", (e) => {
+      if (e.target === modalEl) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modalEl.classList.contains("open")) {
+        closeModal();
+      }
+    });
+
+    // Veriyi çek ve küçük kartları çiz
     fetch("./data.json?t=" + Date.now())
       .then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
       .then((d) => {
-        document.getElementById("lastUpdate").textContent = `UPDATED: ${d.updated_at || "N/A"}`;
+        rawData = d;
+        document.getElementById("lastUpdate").textContent = `GÜNCELLEME: ${d.updated_at || "N/A"}`;
 
         if (d.bist_series_label) {
-          document.getElementById("bistTitle").textContent = `03 · ${d.bist_series_label}`;
+          document.getElementById("bistTitle").textContent = `03 · ${d.bist_series_label} (%35 · TRY)`;
         }
 
         document.getElementById("latest-IJC").textContent = lastValid(d.series.IJC, 4) + " TRY";
@@ -385,103 +697,16 @@
         document.getElementById("latest-XUTEK").textContent = lastValid(d.series.XUTEK, 2);
         document.getElementById("latest-USDTRY").textContent = lastValid(d.series.USDTRY, 4) + " TRY";
 
-        new Chart(document.getElementById("overlayChart"), {
-          type: "line",
-          data: {
-            labels: d.dates,
-            datasets: [
-              {
-                label: "IJC (TRY)",
-                data: normalize100(d.series.IJC),
-                borderColor: "#181818",
-                backgroundColor: "#181818",
-                borderWidth: 2.2,
-                pointRadius: 0,
-                spanGaps: true,
-                tension: 0.1
-              },
-              {
-                label: "XSD (USD)",
-                data: normalize100(d.series.XSD),
-                borderColor: "#e85d04",
-                backgroundColor: "#e85d04",
-                borderWidth: 1.8,
-                pointRadius: 0,
-                spanGaps: true,
-                tension: 0.1
-              },
-              {
-                label: d.bist_series_label || "BIST TECH",
-                data: normalize100(d.series.XUTEK),
-                borderColor: "#2b6cb0",
-                backgroundColor: "#2b6cb0",
-                borderWidth: 1.6,
-                pointRadius: 0,
-                spanGaps: true,
-                tension: 0.1
-              },
-              {
-                label: "USD/TRY",
-                data: normalize100(d.series.USDTRY),
-                borderColor: "#7c7972",
-                backgroundColor: "#7c7972",
-                borderWidth: 1.6,
-                borderDash: [4, 3],
-                pointRadius: 0,
-                spanGaps: true,
-                tension: 0.1
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: "index", intersect: false },
-            plugins: {
-              legend: {
-                display: true,
-                position: "top",
-                align: "start",
-                labels: { boxWidth: 14, boxHeight: 2, padding: 14 }
-              }
-            },
-            scales: baseScales
-          }
-        });
+        new Chart(document.getElementById("overlayChart"), getOverlayConfig(d, false));
+        new Chart(document.getElementById("ijcChart"), getSingleConfig(d, "IJC", "#181818", false));
+        new Chart(document.getElementById("xsdChart"), getSingleConfig(d, "XSD", "#e85d04", false));
+        new Chart(document.getElementById("xutekChart"), getSingleConfig(d, "XUTEK", "#2b6cb0", false));
+        new Chart(document.getElementById("usdChart"), getSingleConfig(d, "USDTRY", "#5a5853", false));
 
-        const drawSeries = (canvasId, key, color) => {
-          new Chart(document.getElementById(canvasId), {
-            type: "line",
-            data: {
-              labels: d.dates,
-              datasets: [
-                {
-                  data: d.series[key],
-                  borderColor: color,
-                  borderWidth: 1.8,
-                  pointRadius: 0,
-                  spanGaps: true,
-                  tension: 0.1
-                }
-              ]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: baseScales
-            }
-          });
-          renderReturns("perf-" + key, d.returns[key]);
-        };
-
-        drawSeries("ijcChart", "IJC", "#181818");
-        drawSeries("xsdChart", "XSD", "#e85d04");
-        drawSeries("xutekChart", "XUTEK", "#2b6cb0");
-        drawSeries("usdChart", "USDTRY", "#5a5853");
+        ["IJC", "XSD", "XUTEK", "USDTRY"].forEach((k) => renderReturns("perf-" + k, d.returns[k]));
       })
       .catch(() => {
-        document.getElementById("lastUpdate").textContent = "STATUS: ./data.json NOT FOUND — RUN WORKFLOW";
+        document.getElementById("lastUpdate").textContent = "DURUM: ./data.json BULUNAMADI — WORKFLOW ÇALIŞTIRIN";
         ["IJC", "XSD", "XUTEK", "USDTRY"].forEach((k) => renderReturns("perf-" + k, null));
       });
   </script>
