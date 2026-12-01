@@ -5,3 +5,15 @@ ijc-takip/
 ├── fetch_data.py           # TEFAS ve Yahoo Finance veri çekme scripti
 ├── index.html              # Canlı grafikleri ve yüzdeleri çizen arayüz
 └── requirements.txt        # Gerekli Python kütüphaneleri
+
+
+
+Project Summary: IJC Benchmark & Live Tracking Dashboard
+An automated, cloud-hosted tracking dashboard built for IJC (İş Portföy Yarı İletken Teknolojileri Değişken Fon), comparing its performance against its key market drivers—US semiconductors (XSD proxy), Turkish technology equities (XUTEK, with fallback handling), and USD/TRY—styled in a Dieter Rams / Braun instrument UI. (For informational and modeling purposes only; not investment advice.)
+Architecture & Key Components
+Data Pipeline (fetch_data.py): Pulls 1-year price history for IJC (via TEFAS) and XSD, XUTEK.IS (with fallback handling), and TRY=X (via yfinance), aligns dates across sources, computes 1M / 3M / 6M / 12M percentage returns, and writes the result to data.json.
+Cloud Automation (.github/workflows/update.yml + GitHub Pages): Runs on GitHub Actions on a weekly schedule (Fridays at 20:30 UTC / 23:30 TRT) with manual trigger support (workflow_dispatch), commits updated data.json back to the repository, and serves the static site online without local servers.
+Dieter Rams Instrument UI (index.html): Uses a neutral warm-gray/cream chassis, hairline borders, tabular-nums alignment, and restrained signal colors. Displays latest readouts, a top Base = 100 normalized comparison chart, and compact 2×2 individual charts with periodic return strips.
+Interactive Lightbox Modal: Clicking any chart card expands it into a larger modal view with its return strip; clicking the backdrop, pressing X, or pressing ESC closes it.
+Key Analytical Takeaway
+Multi-Factor Dynamics: IJC reflects combined exposure to US semiconductor momentum, BIST technology movements, and USD/TRY exchange-rate shifts. Gradual USD/TRY appreciation cushions TRY-denominated returns, while simultaneous pullbacks in US chip and BIST tech benchmarks drive sharper drawdowns.
