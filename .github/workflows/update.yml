@@ -1,0 +1,35 @@
+name: Gunluk IJC Veri Guncelleme
+
+on:
+  schedule:
+    # Pazartesi-Cuma TSİ 23:30 (UTC 20:30) - ABD ve TEFAS kapanışları sonrası
+    - cron: "30 20 * * 1-5"
+  workflow_dispatch: # GitHub arayüzünden tek tıkla manuel tetikleme butonu ekler
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu Cek
+        uses: actions/checkout@v4
+
+      - name: Python Kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Kutuphaneleri Yukle
+        run: pip install -r requirements.txt
+
+      - name: Verileri Cek ve JSON Olustur
+        run: python fetch_data.py
+
+      - name: Degisiklikleri Kaydet (Commit & Push)
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Otomatik piyasa verisi guncellemesi" && git push)
