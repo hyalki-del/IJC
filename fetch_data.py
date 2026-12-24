@@ -1,11 +1,17 @@
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import re
+from bs4 import BeautifulSoup
 import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
 from tefas import Crawler
+
+ISPORTFOY_IJC_URL = (
+    "https://www.isportfoy.com.tr/is-portfoy-yari-iletken-teknolojileri-degisken-fon"
+)
 
 
 def calc_period_return(series: pd.Series, days: int):
@@ -35,9 +41,56 @@ def normalize_base100(series: pd.Series):
     return [round((float(v) / base) * 100.0, 2) for v in s.values]
 
 
+def load_saved_ijc_series(path: str = "data.json") -> pd.Series:
+    for candidate in (path, os.path.join("docs", path)):
+        if not os.path.exists(candidate):
+            continue
+        try:
+            with open(candidate, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            ijc = (saved.get("assets") or {}).get("ijc") or {}
+            dates = ijc.get("dates") or []
+            prices = ijc.get("prices") or []
+            if dates and prices and len(dates) == len(prices):
+                idx = pd.to_datetime(dates).tz_localize(None)
+                vals = pd.to_numeric(prices, errors="coerce")
+                s = pd.Series(vals, index=idx).dropna().sort_index()
+                s = s[~s.index.duplicated(keep="last")]
+                if not s.empty:
+                    return s
+        except Exception as exc:
+            print(f"[WARN] Could not load saved IJC from {candidate}: {exc}")
+    return pd.Series(dtype=float)
+
+
+def fetch_ijc_isportfoy_latest() -> pd.Series:
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        resp = requests.get(ISPORTFOY_IJC_URL, headers=headers, timeout=25)
+        resp.raise_for_status()
+
+        soup = BeautifulSoup(resp.text, "html.parser")
+        text = " ".join(soup.get_text(" ", strip=True).split())
+
+        match = re.search(r"(\d{2}\.\d{2}\.\d{4})\s+(\d+,\d+)", text)
+        if not match:
+            print("[WARN] İş Portföy IJC price pattern not found.")
+            return pd.Series(dtype=float)
+
+        dt = pd.to_datetime(match.group(1), format="%d.%m.%Y").tz_localize(None)
+        price = float(match.group(2).replace(",", "."))
+        return pd.Series([price], index=pd.DatetimeIndex([dt]), name="price")
+    except Exception as exc:
+        print(f"[WARN] İş Portföy IJC fetch failed: {exc}")
+        return pd.Series(dtype=float)
+
+
 def fetch_ijc_series(days: int = 365) -> pd.Series:
     end_dt = datetime.now(timezone.utc).date()
     start_dt = end_dt - timedelta(days=days + 15)
+    saved = load_saved_ijc_series("data.json")
+    tefas_series = pd.Series(dtype=float)
+
     try:
         crawler = Crawler()
         df = crawler.fetch(
@@ -46,16 +99,34 @@ def fetch_ijc_series(days: int = 365) -> pd.Series:
             name="IJC",
             columns=["date", "price"],
         )
-        if df is None or df.empty:
-            return pd.Series(dtype=float)
-        df = df.copy()
-        df["date"] = pd.to_datetime(df["date"]).dt.tz_localize(None)
-        df["price"] = pd.to_numeric(df["price"], errors="coerce")
-        df = df.dropna(subset=["date", "price"]).sort_values("date").drop_duplicates("date", keep="last")
-        return df.set_index("date")["price"]
+        if df is not None and not df.empty:
+            df = df.copy()
+            df["date"] = pd.to_datetime(df["date"]).dt.tz_localize(None)
+            df["price"] = pd.to_numeric(df["price"], errors="coerce")
+            df = (
+                df.dropna(subset=["date", "price"])
+                .sort_values("date")
+                .drop_duplicates("date", keep="last")
+            )
+            tefas_series = df.set_index("date")["price"]
     except Exception as exc:
         print(f"[WARN] TEFAS IJC fetch failed: {exc}")
+
+    merged = saved.copy()
+    if not tefas_series.empty:
+        merged = pd.concat([merged, tefas_series])
+        merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+
+    latest_fallback = fetch_ijc_isportfoy_latest()
+    if not latest_fallback.empty:
+        merged = pd.concat([merged, latest_fallback])
+        merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+
+    if merged.empty:
         return pd.Series(dtype=float)
+
+    cutoff = pd.Timestamp(end_dt - timedelta(days=days + 15))
+    return merged[merged.index >= cutoff].sort_index()
 
 
 def fetch_yf_close(tickers, start_str: str, end_str: str) -> pd.Series:
